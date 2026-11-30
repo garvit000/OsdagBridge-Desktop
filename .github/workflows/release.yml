@@ -5,96 +5,168 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      core_repo:
+        description: "OsdagBridge-Core repository (defaults to <owner>/OsdagBridge-Core)"
+        required: false
+        default: ""
+        type: string
+      core_ref:
+        description: "OsdagBridge-Core branch or tag to build"
+        required: false
+        default: "opensees"
+        type: string
+      setu_ref:
+        description: "Setu branch or tag to bundle"
+        required: false
+        default: "main"
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  build-windows:
-    name: Build Windows Installer
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Miniconda
-        uses: conda-incubator/setup-miniconda@v3
-        with:
-          auto-update-conda: true
-
-      - name: Install build tools and constructor
-        shell: bash -l {0}
-        run: |
-          conda install -y conda-build anaconda-client constructor
-
-      - name: Build Desktop Conda package
-        shell: bash -l {0}
-        run: |
-          conda-build conda-recipe -c gsrathore -c osdag -c geompy -c conda-forge
-
-      - name: Upload Conda package to Anaconda (Optional)
-        shell: bash -l {0}
-        env:
-          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
-        run: |
-          OUTPUT_DIR=$(conda info --base)/envs/test/conda-bld
-          PACKAGE=$(find "$OUTPUT_DIR" -name "osdagbridge-desktop-*.conda" -o -name "osdagbridge-desktop-*.tar.bz2" | head -n 1)
-          if [ -n "$PACKAGE" ] && [ -n "$ANACONDA_API_TOKEN" ]; then
-            echo "Uploading $PACKAGE to Anaconda..."
-            anaconda upload "$PACKAGE" --force || true
-          fi
-
-      - name: Build installer with constructor
-        shell: bash -l {0}
-        run: |
-          constructor constructor/ --output-dir dist
-
-      - name: Rename installer
-        shell: bash
-        run: |
-          SRC=$(find dist -maxdepth 1 -iname "*.exe" | head -n 1)
-          echo "Built Windows installer: $SRC"
-          cp "$SRC" dist/OsdagBridge-Setup.exe
-
-      - name: Upload Windows installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-installer
-          path: dist/OsdagBridge-Setup.exe
-
-  build-linux:
-    name: Build Linux Installer
+  # osdagbridge-core and osdagbridge-desktop are pure Python (noarch: python), so
+  # both are built and tested once here instead of once per OS.
+  build-packages:
+    name: Build Core & Desktop Conda packages (noarch)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout OsdagBridge-Desktop
         uses: actions/checkout@v4
 
-      - name: Setup Miniconda
+      - name: Checkout OsdagBridge-Core
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.core_repo || format('{0}/OsdagBridge-Core', github.repository_owner) }}
+          ref: ${{ inputs.core_ref || 'opensees' }}
+          path: core-repo
+
+      # Miniforge ships a recent conda with the libmamba solver and conda-forge
+      # preconfigured: no slow "update conda" step, solves take seconds.
+      - name: Setup Miniforge
         uses: conda-incubator/setup-miniconda@v3
         with:
-          auto-update-conda: true
+          miniforge-version: latest
+          conda-remove-defaults: "true"
 
-      - name: Install build tools and constructor
+      - name: Install build tools
         shell: bash -l {0}
         run: |
-          conda install -y conda-build anaconda-client constructor
+          conda install -y conda-build conda-index
+          conda config --set solver libmamba
+
+      - name: Build Core Conda package
+        shell: bash -l {0}
+        run: |
+          conda-build core-repo/conda-recipe -c osdag -c conda-forge --output-folder conda-out
+          python -m conda_index conda-out
 
       - name: Build Desktop Conda package
         shell: bash -l {0}
         run: |
-          conda-build conda-recipe -c gsrathore -c osdag -c geompy -c conda-forge
+          conda-build conda-recipe -c ./conda-out -c gsrathore -c osdag -c geompy -c conda-forge --output-folder conda-out
 
-      - name: Upload Conda package to Anaconda (Optional)
-        shell: bash -l {0}
+      # Handed straight to the installer jobs, so the installers always contain
+      # exactly these builds from Core (opensees) and Desktop (osdag_home_opensees).
+      - name: Save built packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-conda-packages
+          path: conda-out/noarch/osdagbridge-*.conda
+          if-no-files-found: error
+
+  # Publishes the Desktop package so `conda install osdagbridge-desktop` users get it.
+  # The installers do not depend on it, so it runs in parallel with them.
+  upload-package:
+    name: Upload Desktop package to Anaconda
+    needs: build-packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          name: local-conda-packages
+          path: conda-out
+
+      - name: Upload to Anaconda
         env:
           ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
         run: |
-          OUTPUT_DIR=$(conda info --base)/envs/test/conda-bld
-          PACKAGE=$(find "$OUTPUT_DIR" -name "osdagbridge-desktop-*.conda" -o -name "osdagbridge-desktop-*.tar.bz2" | head -n 1)
-          if [ -n "$PACKAGE" ] && [ -n "$ANACONDA_API_TOKEN" ]; then
-            echo "Uploading $PACKAGE to Anaconda..."
-            anaconda upload "$PACKAGE" --force || true
+          if [ -z "$ANACONDA_API_TOKEN" ]; then
+            echo "ANACONDA_TOKEN not set; skipping upload."
+            exit 0
           fi
+          pip install --quiet anaconda-client
+          anaconda upload conda-out/osdagbridge-desktop-*.conda --force
+
+  build-installer:
+    name: Build ${{ matrix.name }} installer
+    needs: build-packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            platform: win
+            ext: exe
+            final: OsdagBridge-Setup.exe
+            artifact: windows-installer
+          - os: ubuntu-latest
+            name: Linux
+            platform: linux
+            ext: sh
+            final: OsdagBridge-Linux.sh
+            artifact: linux-installer
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Miniforge
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          conda-remove-defaults: "true"
+
+      - name: Install constructor
+        shell: bash -l {0}
+        run: |
+          conda install -y constructor conda-index
+          conda config --set solver libmamba
+
+      # Turn the Core & Desktop packages built above into a local channel and put
+      # it first in construct.yaml (on the runner only), so constructor bundles
+      # these exact builds instead of stale copies on Anaconda.
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          name: local-conda-packages
+          path: local-channel/noarch
+
+      - name: Use built packages as local channel
+        shell: bash -l {0}
+        run: |
+          mkdir -p local-channel/${{ matrix.platform == 'win' && 'win-64' || 'linux-64' }}
+          python -m conda_index local-channel
+          python - <<'EOF'
+          from pathlib import Path
+          uri = Path("local-channel").resolve().as_uri()
+          p = Path("constructor/construct.yaml")
+          text = p.read_text(encoding="utf-8")
+          p.write_text(text.replace("channels:\n", f"channels:\n  - {uri}\n", 1), encoding="utf-8")
+          print("Added local channel", uri)
+          EOF
+          grep -A6 "^channels:" constructor/construct.yaml
+
+      # openseespy, opsvis, and setu are not available as conda packages. Their
+      # wheels are bundled into the installer and installed offline by post_install,
+      # so installing needs no internet and no slow PyPI round-trips.
+      - name: Download/build bundled pip wheels
+        shell: bash -l {0}
+        run: |
+          python constructor/fetch_wheels.py --platform ${{ matrix.platform }} --setu-source "git+https://github.com/nishikantmandal007/setu.git@${{ inputs.setu_ref || 'main' }}"
 
       - name: Build installer with constructor
         shell: bash -l {0}
@@ -104,19 +176,36 @@ jobs:
       - name: Rename installer
         shell: bash
         run: |
-          SRC=$(find dist -maxdepth 1 -iname "*.sh" | head -n 1)
-          echo "Built Linux installer: $SRC"
-          cp "$SRC" dist/OsdagBridge-Linux.sh
+          SRC=$(find dist -maxdepth 1 -iname "*.${{ matrix.ext }}" | head -n 1)
+          echo "Built installer: $SRC"
+          cp "$SRC" "dist/${{ matrix.final }}"
 
-      - name: Upload Linux installer artifact
+      # Install for real (Linux only; runs in parallel with the Windows build so
+      # it adds no wall-clock time) and check the offline wheel install worked.
+      - name: Smoke-test installer
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          PREFIX_DIR="$RUNNER_TEMP/osdagbridge-test"
+          START=$(date +%s)
+          bash "dist/${{ matrix.final }}" -b -p "$PREFIX_DIR"
+          echo "Install took $(( $(date +%s) - START ))s"
+          test ! -d "$PREFIX_DIR/osdagbridge_wheels" || { echo "wheel dir not cleaned up" >&2; exit 1; }
+          grep -q "local-channel" "$PREFIX_DIR"/conda-meta/osdagbridge-core-*.json \
+            || { echo "osdagbridge-core was not taken from this run's build" >&2; exit 1; }
+          grep -q "local-channel" "$PREFIX_DIR"/conda-meta/osdagbridge-desktop-*.json \
+            || { echo "osdagbridge-desktop was not taken from this run's build" >&2; exit 1; }
+          MPLBACKEND=Agg "$PREFIX_DIR/bin/python" -c "import openseespy.opensees, opsvis, setu, osdag_core, osdagbridge_core, osdagbridge_desktop; from osdagbridge_core.core.solvers.setu.analysis_engine import run_analysis; from osdagbridge_desktop.osdag_home.__main__ import gui; print('imports OK')"
+
+      - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: linux-installer
-          path: dist/OsdagBridge-Linux.sh
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.final }}
 
   release:
     name: Create GitHub Release
-    needs: [build-windows, build-linux]
+    needs: build-installer
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     steps:
