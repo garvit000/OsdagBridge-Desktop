@@ -83,7 +83,7 @@ def gui():
         stream = QTextStream(file)
         stylesheet = stream.readAll()
         file.close()
-        app.setStyleSheet(stylesheet + "\n" + bridge_qss)
+        app.setStyleSheet(stylesheet + "\n" + bridge_qss + "\nQComboBox { combobox-popup: 0; }")
     
     def show_main_window():
         from .main_window import MainWindow
