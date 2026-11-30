@@ -1,12 +1,15 @@
 $schema: https://schemas.conda.org/constructor/v0/construct.schema.json
 name: OsdagBridge
 version: 1.0.0
+company: Osdag, FOSSEE
 uninstall_name: ${NAME}
 
 installer_type: exe  # [win]
 installer_type: sh   # [linux]
 
 icon_image: icon.ico
+welcome_image: welcome.png  # [win]
+header_image: header.png    # [win]
 
 welcome_text: |
   Welcome to the OsdagBridge Installer.
@@ -19,7 +22,9 @@ channels:
   - https://conda.anaconda.org/conda-forge
 
 specs:
-  - python >=3.11,<3.13
+  # Pinned so the bundled pip wheels (see extra_files) match the interpreter.
+  # Keep in sync with PYTHON_VERSION in fetch_wheels.py.
+  - python 3.12.*
   - osdagbridge-core >=1.0.0
   - osdagbridge-desktop >=1.0.0
 
@@ -33,6 +38,29 @@ extra_files:
   - remove_shortcuts.ps1    # [win]
   - post_install.sh         # [linux]
   - Uninstall-OsdagBridge.sh  # [linux]
+  # Pip-only runtime dependencies (not available as conda packages), bundled so
+  # installation needs no internet. Prepared in CI by fetch_wheels.py and
+  # installed offline by post_install.
+  - wheels/openseespy-3.8.0.0-py3-none-any.whl: osdagbridge_wheels/openseespy-3.8.0.0-py3-none-any.whl                      # [win]
+  - wheels/openseespywin-3.8.0.0-py3-none-win_amd64.whl: osdagbridge_wheels/openseespywin-3.8.0.0-py3-none-win_amd64.whl    # [win]
+  - wheels/opsvis-1.3.8-py3-none-any.whl: osdagbridge_wheels/opsvis-1.3.8-py3-none-any.whl                                  # [win]
+  - wheels/openseespy-3.8.0.0-py3-none-any.whl: osdagbridge_wheels/openseespy-3.8.0.0-py3-none-any.whl                      # [linux]
+  - wheels/openseespylinux-3.8.0.0-py3-none-any.whl: osdagbridge_wheels/openseespylinux-3.8.0.0-py3-none-any.whl            # [linux]
+  - wheels/opsvis-1.3.8-py3-none-any.whl: osdagbridge_wheels/opsvis-1.3.8-py3-none-any.whl                                  # [linux]
+  - wheels/setu-1.0.0-py3-none-any.whl: osdagbridge_wheels/setu-1.0.0-py3-none-any.whl
+
+# Exported while packages are linked and during post_install. Tells the
+# osdagbridge-core post-link script to skip its online pip install; the wheels
+# above are installed offline by post_install instead.
+script_env_variables:
+  OSDAGBRIDGE_OFFLINE_INSTALL: "1"
+
+# Remove package tarballs from pkgs/ after extracting to save disk I/O and space.
+keep_pkgs: false
+
+# Re-compress any .tar.bz2 packages as .conda (zstd). Decompression of .conda is
+# several times faster, which directly shortens the "extracting packages" phase.
+transmute_file_type: .conda
 
 initialize_conda: false
 register_python: false
