@@ -56,10 +56,21 @@ class LaunchScreenPopup(QMainWindow):
         if self.on_finish:
             self.on_finish()
 
-def gui():
+def gui(previous_crash=None):
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+
+    from osdagbridge_desktop.crash_reporter import (
+        end_session,
+        install_exception_hooks,
+        install_qt_crash_bridge,
+        show_crash_dialog,
+    )
+    install_exception_hooks()
+    install_qt_crash_bridge(app)
+    app.aboutToQuit.connect(end_session)
+
     bridge_qss = get_osdagbridge_qss()
 
     from .resources import resources_rc
@@ -92,6 +103,15 @@ def gui():
         def show_final():
             app.main_window.show()
             app.setQuitOnLastWindowClosed(True)
+            if previous_crash is not None:
+                QTimer.singleShot(
+                    250,
+                    lambda: show_crash_dialog(
+                        previous_crash,
+                        summary="OsdagBridge closed unexpectedly during the previous session.",
+                        parent=app.main_window,
+                    ),
+                )
         QTimer.singleShot(50, show_final)
         app.setWindowIcon(QIcon(":/images/osdag_logo.png"))
 
