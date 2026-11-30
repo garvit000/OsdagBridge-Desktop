@@ -66,7 +66,7 @@ def build_setu_wheel(setu_source: str) -> None:
     print("Building setu wheel from:", setu_source)
     subprocess.check_call([
         sys.executable, "-m", "pip", "wheel",
-        "--no-deps",
+        "--no-deps", "--ignore-requires-python",
         "--wheel-dir", str(WHEEL_DIR),
         setu_source,
     ])
