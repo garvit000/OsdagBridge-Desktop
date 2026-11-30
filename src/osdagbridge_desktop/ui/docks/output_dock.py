@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QSizePolicy,
     QPushButton, QGroupBox, QCheckBox, QScrollArea, QFrame, QComboBox,
 )
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QPoint
 from PySide6.QtGui import QIcon
 
 from osdagbridge_core.utils.common import (
@@ -74,6 +74,28 @@ SMALL_LABEL_STYLE = "QLabel { color:#333; font-size:10px; font-weight:normal; ba
 class NoScrollComboBox(QComboBox):
     def wheelEvent(self, event):
         event.ignore()
+
+    def showPopup(self):
+        view = self.view()
+        view.setTextElideMode(Qt.ElideRight)
+        parent = self.parentWidget()
+        max_width = max(self.width(), parent.contentsRect().width() if parent is not None else 300)
+        if self.count() > 0:
+            sb_width = view.verticalScrollBar().sizeHint().width() if self.count() > self.maxVisibleItems() else 0
+            content_width = view.sizeHintForColumn(0) + sb_width + 16
+            target_width = max(self.width(), min(content_width, max_width))
+        else:
+            target_width = self.width()
+        view.setMinimumWidth(target_width)
+        super().showPopup()
+        if target_width > self.width():
+            popup = view.window()
+            combo_right = self.mapToGlobal(QPoint(self.width(), 0)).x()
+            x = combo_right - popup.width()
+            screen = self.screen()
+            if screen is not None:
+                x = max(screen.availableGeometry().left(), x)
+            popup.move(x, popup.y())
 
 
 # ── OutputDock ────────────────────────────────────────────────────────────────

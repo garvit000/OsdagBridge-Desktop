@@ -6,8 +6,12 @@ def apply_field_style(widget):
     widget.setMinimumHeight(28)
 
     if isinstance(widget, QComboBox):
+        # QComboBox.__init__ under Fusion disables the vertical scrollbar when
+        # SH_ComboBox_Popup is active; restore it alongside combobox-popup: 0.
+        widget.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         widget.setStyleSheet("""
             QComboBox{
+                combobox-popup: 0;
                 padding: 1px 7px;
                 border: 1px solid black;
                 border-radius: 5px;

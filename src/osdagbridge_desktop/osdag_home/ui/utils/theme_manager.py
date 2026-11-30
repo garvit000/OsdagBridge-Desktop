@@ -52,7 +52,7 @@ class ThemeManager(QObject):
             file = QFile(path)
             if file.open(QFile.ReadOnly | QFile.Text):
                 stream = QTextStream(file)
-                self.theme_cache[name] = stream.readAll()
+                self.theme_cache[name] = stream.readAll() + "\nQComboBox { combobox-popup: 0; }"
                 file.close()
             else:
                 print(f"Failed to preload theme: {name} from {path}")
