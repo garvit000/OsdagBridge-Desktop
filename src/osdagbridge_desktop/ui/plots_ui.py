@@ -23,6 +23,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtCore import QUrl, Qt, QPoint, QObject, Slot, Signal
 from PySide6.QtWebChannel import QWebChannel
+from osdagbridge_desktop.ui.docks.dock_utils import setup_loadcase_combo
 
 # --- IMPORT THE BACKEND LOGIC ---
 from osdagbridge_core.bridge_types.plate_girder.plots_widget import (
@@ -218,6 +219,7 @@ class PlotWidget(QWidget):
         self.combo.clear()
         self.combo.addItems(loadcases)
         self.combo.blockSignals(False)
+        setup_loadcase_combo(self.combo)
 
     def show_summary_dialog(self):
         """Pops up the dialog perfectly in the top-left corner of the web view."""

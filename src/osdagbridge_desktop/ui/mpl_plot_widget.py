@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, QEvent, QTimer
 
 from navcube import NavCubeOverlay, NavCubeStyle
 from osdagbridge_desktop.ui.utils.mpl_widget_navcube_sync import MatplotlibNavCubeSync
+from osdagbridge_desktop.ui.docks.dock_utils import setup_loadcase_combo
 
 from osdagbridge_core.bridge_types.plate_girder.plot_generator import (
     build_figure_sfd,
@@ -452,6 +453,7 @@ class MplPlotWidget(QWidget):
             combo_lc.clear()
             combo_lc.addItems(visible_loadcases)
             combo_lc.blockSignals(False)
+            setup_loadcase_combo(combo_lc)
             combo_lc.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             combo_lc.setMinimumContentsLength(12)
             combo_lc.currentTextChanged.connect(self.update_plot)

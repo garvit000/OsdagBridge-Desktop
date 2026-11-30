@@ -42,7 +42,7 @@ from osdagbridge_core.utils.common import (
     KEY_TS_NO_OF_GIRDERS,
 )
 from osdagbridge_desktop.ui.utils.custom_buttons import DockCustomButton
-from osdagbridge_desktop.ui.docks.dock_utils import apply_field_style
+from osdagbridge_desktop.ui.docks.dock_utils import apply_field_style, setup_loadcase_combo
 from osdagbridge_desktop.ui.utils.custom_widgets import RichCheckBox, PercentBarWidget, CustomRadioButton
 from osdagbridge_desktop.ui.dialogs.generate_results_dialog import GenerateResultsDialog
 from osdagbridge_desktop.ui.dialogs.custom_messagebox import CustomMessageBox, MessageBoxType
@@ -864,6 +864,7 @@ class OutputDock(QWidget):
                     combo.setCurrentText("Design Envelope")  # default for design dropdown
                 else:
                     combo.setCurrentIndex(0)  # first real load case is default
+                setup_loadcase_combo(combo)
                 combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
                 combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
                 combo.blockSignals(False)
