@@ -742,6 +742,9 @@ class MplPlotWidget(QWidget):
         if loadcase.lower().startswith(("sv ", "sv-")):
             return True
 
+        if loadcase.startswith(("BASIC_", "ACCIDENTAL_", "SEISMIC_", "SLS_", "Envelope", "Design Envelope")):
+            return False
+
         # Do not display nodal-load arrows for load combinations.
         if "+" in loadcase:
             return False
