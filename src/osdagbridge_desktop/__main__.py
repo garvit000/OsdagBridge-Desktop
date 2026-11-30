@@ -1,13 +1,6 @@
 import sys
 import os
 
-# Print a Python traceback instead of a bare core dump on a native crash (stderr may be None).
-import faulthandler
-try:
-    faulthandler.enable()
-except Exception:
-    pass
-
 
 def _register_conda_dll_directories():
     """Add the active conda environment's native DLL folders to the Windows DLL
@@ -46,33 +39,10 @@ def _register_conda_dll_directories():
 
 _register_conda_dll_directories()
 
+from osdagbridge_desktop.crash_reporter import init_crash_logging
+init_crash_logging()
 
-def _ensure_std_streams():
-    """Guarantee sys.stdout/sys.stderr are writable.
-
-    When launched as a gui-script, Windows runs this under pythonw.exe, which
-    has no console: sys.stdout/sys.stderr are None. The desktop app prints a lot
-    of debug output, and the first print() against None raises AttributeError
-    and kills the app silently. Redirect the missing stream(s) to a log file
-    (falling back to os.devnull) so the GUI can launch without a console window.
-    """
-    if sys.stdout is not None and sys.stderr is not None:
-        return
-    try:
-        import tempfile
-        log_path = os.path.join(tempfile.gettempdir(), "osdagbridge.log")
-        stream = open(log_path, "a", buffering=1, encoding="utf-8")
-    except Exception:
-        stream = open(os.devnull, "w")
-    if sys.stdout is None:
-        sys.stdout = stream
-    if sys.stderr is None:
-        sys.stderr = stream
-
-
-_ensure_std_streams()
-
-# Everything below the two calls above runs only from main(): setu's analysis process (and each Windows worker) is started with
+# Everything below runs only from main(): setu's analysis process (and each Windows worker) is started with
 # spawn, which imports this module again, and must not load Qt, the 3D viewer or the UI, nor set up the database, for nothing.
 
 
@@ -267,22 +237,43 @@ def load_stylesheet():
     return ""
 
 def main():
-    # The databases first, as before: the UI's imports read them
-    create_sqlite()
-    ensure_osdag_core_db()
+    import traceback
+    from osdagbridge_desktop.crash_reporter import (
+        begin_session,
+        end_session,
+        install_exception_hooks,
+        show_crash_dialog,
+        write_crash_report,
+    )
 
-    from PySide6.QtWidgets import QApplication
-    from osdagbridge_desktop.resources import resources_rc  # noqa: F401  (registers the Qt resources)
-    from osdagbridge_desktop.ui.template_page import CustomWindow
-    from osdagbridge_core.bridge_types.plate_girder.plategirderbridge import PlateGirderBridge
+    install_exception_hooks()
+    previous_crash = begin_session()
 
-    # Establish the Windows taskbar identity before the QApplication so the
-    # taskbar uses our icon, not the host Python interpreter's.
-    _set_windows_app_id()
+    try:
+        # The databases first, as before: the UI's imports read them
+        create_sqlite()
+        ensure_osdag_core_db()
 
-    # Launch Osdag Home GUI
-    from osdagbridge_desktop.osdag_home.__main__ import gui
-    gui()
+        from PySide6.QtWidgets import QApplication
+        from osdagbridge_desktop.resources import resources_rc  # noqa: F401  (registers the Qt resources)
+        from osdagbridge_desktop.ui.template_page import CustomWindow
+        from osdagbridge_core.bridge_types.plate_girder.plategirderbridge import PlateGirderBridge
+
+        # Establish the Windows taskbar identity before the QApplication so the
+        # taskbar uses our icon, not the host Python interpreter's.
+        _set_windows_app_id()
+
+        # Launch Osdag Home GUI
+        from osdagbridge_desktop.osdag_home.__main__ import gui
+        gui(previous_crash=previous_crash)
+    except SystemExit:
+        raise
+    except Exception as exc:
+        tb = traceback.format_exc()
+        report_path = write_crash_report("Startup Crash", f"{type(exc).__name__}: {exc}", tb)
+        show_crash_dialog(report_path, f"OsdagBridge failed to start: {exc}", tb)
+        end_session()
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()
