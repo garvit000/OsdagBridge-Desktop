@@ -48,6 +48,7 @@ jobs:
         uses: conda-incubator/setup-miniconda@v3
         with:
           miniforge-version: latest
+          python-version: "3.12"
           conda-remove-defaults: "true"
 
       - name: Install build tools
@@ -128,6 +129,7 @@ jobs:
         uses: conda-incubator/setup-miniconda@v3
         with:
           miniforge-version: latest
+          python-version: "3.12"
           conda-remove-defaults: "true"
 
       - name: Install constructor
