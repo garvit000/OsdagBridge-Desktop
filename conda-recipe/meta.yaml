@@ -9,7 +9,11 @@ source:
   path: ..
 
 build:
-  number: 0
+  # Pure Python: one package serves Windows and Linux, so CI builds it once.
+  noarch: python
+  # Bumped from 0 so the noarch build outranks the old win-64/linux-64 builds of
+  # the same version already on the channel.
+  number: 1
   script: {{ PYTHON }} -m pip install . --no-deps --ignore-installed -vv
   entry_points:
     - osdagbridge=osdagbridge_desktop.__main__:main
@@ -34,6 +38,7 @@ test:
   commands:
     - python -c "import osdagbridge_desktop"
     - python -c "from osdagbridge_desktop.ui.template_page import CustomWindow"
+    - python -c "from osdagbridge_desktop.osdag_home.__main__ import gui"
 
 about:
   home: https://github.com/osdagbridge/OsdagBridge-Desktop
