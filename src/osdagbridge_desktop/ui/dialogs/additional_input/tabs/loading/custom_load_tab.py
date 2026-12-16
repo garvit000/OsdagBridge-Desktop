@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QSplitter,
     QStackedWidget,
     QSizePolicy,
     QTableWidget,
@@ -32,6 +33,7 @@ class CustomLoadTab(QWidget):
         self.custom_load_items = getattr(owner, "custom_load_items", [])
         owner.custom_load_items = self.custom_load_items
         self.schema = CUSTOM_LOAD_TAB_SCHEMA
+        self._editing_load_data = None
         self._build_ui()
 
     def _build_ui(self):
@@ -56,19 +58,21 @@ class CustomLoadTab(QWidget):
         page_layout.setContentsMargins(8, 8, 8, 8)
         page_layout.setSpacing(8)
 
-        content_row = QHBoxLayout()
-        content_row.setContentsMargins(0, 0, 0, 0)
-        content_row.setSpacing(12)
-
         label_style = "font-size: 11px; color: #2a2a2a; background: transparent; border: none;"
         heading_style = "font-size: 11px; font-weight: 700; color: #1a1a1a; background: transparent; border: none;"
-        
+
         label_width = schema.get("label_width", 280)
         field_width = schema.get("field_width", 140)
 
-        left_column = QVBoxLayout()
-        left_column.setContentsMargins(0, 0, 0, 0)
-        left_column.setSpacing(8)
+        h_splitter = QSplitter(Qt.Horizontal)
+        h_splitter.setHandleWidth(8)
+        h_splitter.setChildrenCollapsible(False)
+
+        left_pane = QWidget()
+        left_pane.setStyleSheet("background: transparent;")
+        left_layout = QVBoxLayout(left_pane)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(10)
 
         diagram = QFrame()
         diagram.setMinimumSize(QSize(380, 130))
@@ -84,11 +88,15 @@ class CustomLoadTab(QWidget):
             "font-size: 11px; font-weight: 600; color: #2a2a2a; background: transparent; border: none;"
         )
         diagram_layout.addWidget(diagram_label, 1)
-        left_column.addWidget(diagram)
+        left_layout.addWidget(diagram)
 
-        input_card = owner._create_card()
+        input_card = QFrame()
         input_card.setStyleSheet(
-            "QFrame { border: 1px solid #a0a0a0; border-radius: 4px; background-color: #ffffff; }"
+            "QFrame { "
+            "   border: 1px solid #bcbcbc; "
+            "   border-radius: 4px; "
+            "   background-color: #ececec; "
+            "}"
         )
         input_layout = QVBoxLayout(input_card)
         input_layout.setContentsMargins(10, 10, 10, 10)
@@ -146,6 +154,24 @@ class CustomLoadTab(QWidget):
         load_type_row.addWidget(owner.custom_load_type_combo)
         load_type_row.addStretch()
         all_fields_layout.addLayout(load_type_row)
+
+        magnitude_field = schema["fields"]["magnitude"]
+        magnitude_row = QHBoxLayout()
+        magnitude_row.setSpacing(8)
+
+        self.magnitude_label = QLabel(magnitude_field["label"])
+        self.magnitude_label.setStyleSheet(label_style)
+        self.magnitude_label.setFixedWidth(label_width)
+
+        owner.custom_load_magnitude_input = QLineEdit()
+        owner.custom_load_magnitude_input.setFixedWidth(field_width * 2 + 8)
+        apply_field_style(owner.custom_load_magnitude_input)
+        self._apply_validator(owner.custom_load_magnitude_input, magnitude_field.get("validator"))
+
+        magnitude_row.addWidget(self.magnitude_label)
+        magnitude_row.addWidget(owner.custom_load_magnitude_input)
+        magnitude_row.addStretch()
+        all_fields_layout.addLayout(magnitude_row)
 
         input_layout.addLayout(all_fields_layout)
 
@@ -317,11 +343,15 @@ class CustomLoadTab(QWidget):
         input_layout.addLayout(save_row)
 
 
-        left_column.addWidget(input_card)
+        left_layout.addWidget(input_card)
 
-        list_card = owner._create_card()
+        list_card = QFrame()
         list_card.setStyleSheet(
-            "QFrame { border: 1px solid #a0a0a0; border-radius: 4px; background-color: #ffffff; }"
+            "QFrame { "
+            "   border: 1px solid #bcbcbc; "
+            "   border-radius: 4px; "
+            "   background-color: #ececec; "
+            "}"
         )
         list_card.setMinimumHeight(250)
         list_layout = QVBoxLayout(list_card)
@@ -361,7 +391,7 @@ class CustomLoadTab(QWidget):
         table_layout.setContentsMargins(0, 0, 0, 0)
         table_layout.setSpacing(0)
         
-        self.custom_load_table = QTableWidget(0, 4)
+        self.custom_load_table = QTableWidget(0, 5)
     
         self.custom_load_table.setFrameStyle(QFrame.NoFrame)
         self.custom_load_table.setContentsMargins(0, 0, 0, 0)
@@ -370,15 +400,13 @@ class CustomLoadTab(QWidget):
 
         self.custom_load_table.setHorizontalHeaderLabels([
             "Load Case",
-            "Load Type", 
+            "Load Type",
+            "Magnitude",
             "Distance from Left (m)",
             "Distance from Bearing (m)"
         ])
         
-        self.custom_load_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.custom_load_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.custom_load_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.custom_load_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        self.custom_load_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.custom_load_table.verticalHeader().setVisible(False)
         self.custom_load_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.custom_load_table.setSelectionMode(QTableWidget.SingleSelection)
@@ -425,29 +453,60 @@ class CustomLoadTab(QWidget):
         table_layout.addWidget(self.custom_load_table)
         list_layout.addWidget(table_frame)
 
-        left_column.addWidget(list_card)
+        left_layout.addWidget(list_card)
+        left_layout.addStretch()
 
-        right_card = owner._create_card()
-        right_card.setStyleSheet(
-            "QFrame { border: 1px solid #a0a0a0; border-radius: 4px; background-color: #d8d8d8; }"
+        desc_box = QFrame()
+        desc_box.setMinimumWidth(260)
+        desc_box.setStyleSheet(
+            "QFrame { "
+            "   border: 1px solid #bcbcbc; "
+            "   border-radius: 4px; "
+            "   background-color: #ececec; "
+            "}"
         )
-        right_card.setMinimumWidth(260)
-        right_card.setMinimumHeight(480)
-        right_layout = QVBoxLayout(right_card)
-        right_layout.setContentsMargins(12, 12, 12, 12)
-        right_layout.setSpacing(8)
+        desc_box_layout = QVBoxLayout(desc_box)
+        desc_box_layout.setContentsMargins(15, 15, 15, 15)
+        desc_box_layout.setSpacing(12)
 
-        desc_title = QLabel("Description Box")
-        desc_title.setAlignment(Qt.AlignCenter)
+        desc_title = QLabel("Custom Load Configuration")
         desc_title.setStyleSheet(
-            "font-size: 11px; font-weight: 700; color: #1a1a1a; background: transparent; border: none;"
+            "font-size: 13px; font-weight: 700; color: #1a1a1a; "
+            "background: transparent; border: none; padding-bottom: 5px;"
         )
-        right_layout.addWidget(desc_title)
-        right_layout.addStretch()
+        desc_box_layout.addWidget(desc_title)
 
-        content_row.addLayout(left_column, 3)
-        content_row.addWidget(right_card, 2)
-        page_layout.addLayout(content_row)
+        line = QFrame()
+        line.setFrameShape(QFrame.HLine)
+        line.setFrameShadow(QFrame.Plain)
+        line.setStyleSheet("color: #bcbcbc; background: #bcbcbc; max-height: 1px; border: none;")
+        desc_box_layout.addWidget(line)
+
+        desc_text = QLabel(
+            "<div style='color: #2a2a2a; line-height: 1.5;'>"
+            "<p style='margin-bottom: 10px;'>This tab allows for the definition of user-specified loads.</p>"
+            "<b style='color: #444444;'>How to add a load:</b>"
+            "<ol style='margin: 5px 0 12px 15px;'>"
+            "<li>Select the <b>Load Case</b> (Dead, Live, etc.) and enter a name if Custom.</li>"
+            "<li>Choose a <b>Load Type</b> (Point, Line, or Area) from the dropdown.</li>"
+            "<li>Enter the <b>Magnitude</b> and <b>Distances</b> from the reference edges.</li>"
+            "<li>Click <b>Save</b> to add the current load to the table below.</li>"
+            "</ol>"
+            "<p style='margin-top: 5px; color: #555;'>"
+            "Saved loads can be modified using the <b>Edit</b> button or removed using the <b>Delete</b> button.</p>"
+            "</div>"
+        )
+        desc_text.setWordWrap(True)
+        desc_text.setTextFormat(Qt.RichText)
+        desc_text.setStyleSheet("font-size: 11px; background: transparent; border: none;")
+        desc_box_layout.addWidget(desc_text)
+        desc_box_layout.addStretch()
+
+        h_splitter.addWidget(left_pane)
+        h_splitter.addWidget(desc_box)
+        h_splitter.setStretchFactor(0, 3)
+        h_splitter.setStretchFactor(1, 1)
+        page_layout.addWidget(h_splitter)
 
         scroll_area.setWidget(scroll_content)
         main_layout.addWidget(scroll_area)
@@ -481,8 +540,13 @@ class CustomLoadTab(QWidget):
     def _on_custom_load_type_changed(self, text):
         if text == "Point":
             self.custom_load_stack.setCurrentIndex(0)
-        else: 
+            self.magnitude_label.setText("Magnitude (kN):")
+        elif text == "Line":
             self.custom_load_stack.setCurrentIndex(1)
+            self.magnitude_label.setText("Magnitude (kN/m):")
+        elif text == "Area":
+            self.custom_load_stack.setCurrentIndex(1)
+            self.magnitude_label.setText("Magnitude (kN/m²):")
 
     def _on_load_case_changed(self, text):
         is_custom = (text == "Custom")
@@ -510,6 +574,13 @@ class CustomLoadTab(QWidget):
             item = QTableWidgetItem(load_type)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.custom_load_table.setItem(row_idx, 1, item)
+
+            mag = load_data.get("magnitude", "")
+            unit = "kN" if load_type == "Point" else ("kN/m²" if load_type == "Area" else "kN/m")
+            mag_display = f"{mag} {unit}" if mag else ""
+            item = QTableWidgetItem(mag_display)
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            self.custom_load_table.setItem(row_idx, 2, item)
             
             if load_type == "Point":
                 dist_left = load_data.get("point_left", "")
@@ -520,7 +591,7 @@ class CustomLoadTab(QWidget):
             
             item = QTableWidgetItem(dist_left)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            self.custom_load_table.setItem(row_idx, 2, item)
+            self.custom_load_table.setItem(row_idx, 3, item)
             
             if load_type == "Point":
                 dist_bearing = load_data.get("point_bearing", "")
@@ -531,7 +602,7 @@ class CustomLoadTab(QWidget):
             
             item = QTableWidgetItem(dist_bearing)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            self.custom_load_table.setItem(row_idx, 3, item)
+            self.custom_load_table.setItem(row_idx, 4, item)
 
     def _on_save_custom_load(self):
         owner = self.owner
@@ -539,7 +610,19 @@ class CustomLoadTab(QWidget):
         load_data = {
             "load_case": owner.custom_load_case_combo.currentText(),
             "load_type": owner.custom_load_type_combo.currentText(),
+            "magnitude": owner.custom_load_magnitude_input.text().strip(),
         }
+
+        if not load_data["magnitude"]:
+            CustomMessageBox(title="Invalid Input", text="Please provide a magnitude.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+            return
+        try:
+            if float(load_data["magnitude"]) <= 0:
+                CustomMessageBox(title="Invalid Input", text="Magnitude must be greater than zero.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                return
+        except ValueError:
+            CustomMessageBox(title="Invalid Input", text="Magnitude must be numeric.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+            return
         
         if owner.custom_load_case_combo.currentText() == "Custom":
             custom_name = owner.custom_load_case_name_input.text().strip()
@@ -625,6 +708,8 @@ class CustomLoadTab(QWidget):
         index = owner.custom_load_type_combo.findText(load_type)
         if index >= 0:
             owner.custom_load_type_combo.setCurrentIndex(index)
+
+        owner.custom_load_magnitude_input.setText(load_data.get("magnitude", ""))
         
         if load_type == "Point":
             owner.custom_point_left_input.setText(load_data.get("point_left", ""))
@@ -646,8 +731,11 @@ class CustomLoadTab(QWidget):
         
         for row_idx in rows_to_delete:
             if 0 <= row_idx < len(self.custom_load_items):
+                if self._editing_load_data == self.custom_load_items[row_idx]:
+                    self._editing_load_data = None
                 del self.custom_load_items[row_idx]
-        
+
+        self.custom_load_table.clearSelection()
         self._refresh_custom_load_table()
         
         CustomMessageBox(title="Deleted", text=f"{len(rows_to_delete)} custom load(s) deleted.", buttons=["OK"], dialogType=MessageBoxType.Information).exec()
@@ -657,6 +745,7 @@ class CustomLoadTab(QWidget):
         owner.custom_load_case_combo.setCurrentIndex(0)
         owner.custom_load_case_name_input.clear()
         owner.custom_load_type_combo.setCurrentIndex(0)
+        owner.custom_load_magnitude_input.clear()
         owner.custom_point_left_input.clear()
         owner.custom_point_bearing_input.clear()
         owner.custom_line_left_start.clear()

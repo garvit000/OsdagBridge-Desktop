@@ -12,6 +12,7 @@ from osdagbridge_desktop.ui.dialogs.additional_input.drawings.end_diaphragm_cad 
     TopChordSectionPreview,
     BottomChordSectionPreview,
 )
+from osdagbridge_desktop.ui.dialogs.additional_input.tabs.loading.custom_load_tab import CustomLoadTab
 from osdagbridge_core.core.utils.common import (
     KEY_MP_CB_BOTTOM_CHORD_PREVIEW,
     KEY_MP_CB_BRACING_PREVIEW,
@@ -62,5 +63,8 @@ DIRECT_WIDGET_MAP = {
     KEY_MP_ED_BOTTOM_CHORD_PREVIEW: BottomChordSectionPreview,
     KEY_MP_ED_ROLLED_PREVIEW: RolledSectionPreview,
     KEY_MP_ED_WELDED_PREVIEW: RolledSectionPreview,
+
+    # --------Loading-Tab-Widgets------------------------------
+    "custom_load_tab": CustomLoadTab,
 
 }
