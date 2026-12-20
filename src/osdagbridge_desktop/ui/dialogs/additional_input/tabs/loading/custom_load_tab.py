@@ -1,8 +1,12 @@
-from PySide6.QtCore import Qt, QSize
+import os
+
+from PySide6.QtCore import Qt, QSize, QTimer
 from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -22,7 +26,9 @@ from PySide6.QtWidgets import (
 
 from osdagbridge_desktop.ui.dialogs.tabs.common import apply_field_style
 from osdagbridge_desktop.ui.dialogs.custom_messagebox import CustomMessageBox, MessageBoxType
+from osdagbridge_desktop.ui.dialogs.additional_input.drawings.custom_load_canvas import CustomLoadCanvas
 from osdagbridge_core.bridge_types.plate_girder.ui_fields_additional_input import CUSTOM_LOAD_TAB_SCHEMA
+from osdagbridge_core.core.utils.common import KEY_CARRIAGEWAY_WIDTH, KEY_SPAN
 
 
 class CustomLoadTab(QWidget):
@@ -34,6 +40,10 @@ class CustomLoadTab(QWidget):
         owner.custom_load_items = self.custom_load_items
         self.schema = CUSTOM_LOAD_TAB_SCHEMA
         self._editing_load_data = None
+        self._update_timer = QTimer(self)
+        self._update_timer.setSingleShot(True)
+        self._update_timer.setInterval(100)
+        self._update_timer.timeout.connect(self._update_visualization)
         self._build_ui()
 
     def _build_ui(self):
@@ -75,19 +85,118 @@ class CustomLoadTab(QWidget):
         left_layout.setSpacing(10)
 
         diagram = QFrame()
-        diagram.setMinimumSize(QSize(380, 130))
-        diagram.setMaximumHeight(130)
+        diagram.setMinimumSize(QSize(400, 300))
         diagram.setStyleSheet(
-            "QFrame { border: 1px solid #a0a0a0; border-radius: 4px; background-color: #d0d0d0; }"
+            "QFrame { border: 1px solid #a0a0a0; border-radius: 3px; background-color: #f8f9fa; }"
         )
         diagram_layout = QVBoxLayout(diagram)
-        diagram_layout.setContentsMargins(8, 8, 8, 8)
-        diagram_label = QLabel("Bridge Geometry\nDiagram")
-        diagram_label.setAlignment(Qt.AlignCenter)
-        diagram_label.setStyleSheet(
-            "font-size: 11px; font-weight: 600; color: #2a2a2a; background: transparent; border: none;"
-        )
-        diagram_layout.addWidget(diagram_label, 1)
+        diagram_layout.setContentsMargins(0, 0, 0, 0)
+
+        toggle_layout = QHBoxLayout()
+        toggle_layout.setContentsMargins(10, 10, 10, 0)
+
+        self.btn_cross_section = QPushButton("Cross-Section")
+        self.btn_elevation = QPushButton("Elevation")
+
+        self.btn_cross_section.setCheckable(True)
+        self.btn_elevation.setCheckable(True)
+        self.btn_cross_section.setChecked(True)
+
+        self.view_btn_group = QButtonGroup(self)
+        self.view_btn_group.addButton(self.btn_cross_section, 0)
+        self.view_btn_group.addButton(self.btn_elevation, 1)
+
+        btn_style = """
+            QPushButton {
+                background: #ffffff;
+                border: 1px solid #a0a0a0;
+                border-radius: 4px;
+                padding: 6px 12px;
+                font-size: 11px;
+                font-weight: 600;
+                color: #2a2a2a;
+            }
+            QPushButton:checked {
+                background: #90AF13;
+                border: 1px solid #90AF13;
+                color: #ffffff;
+            }
+        """
+        self.btn_cross_section.setStyleSheet(btn_style)
+        self.btn_elevation.setStyleSheet(btn_style)
+
+        toggle_layout.addWidget(self.btn_cross_section)
+        toggle_layout.addWidget(self.btn_elevation)
+        toggle_layout.addStretch()
+
+        diagram_layout.addLayout(toggle_layout)
+
+        canvas_container = QWidget()
+        canvas_container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        canvas_container_layout = QGridLayout(canvas_container)
+        canvas_container_layout.setContentsMargins(0, 0, 0, 0)
+        canvas_container_layout.setSpacing(0)
+
+        self.canvas = CustomLoadCanvas()
+        canvas_container_layout.addWidget(self.canvas, 0, 0)
+
+        self.zoom_overlay_2d = QWidget()
+        self.zoom_overlay_2d.setObjectName("zoomControls")
+        self.zoom_overlay_2d.setAttribute(Qt.WA_TranslucentBackground)
+        zoom_layout = QVBoxLayout(self.zoom_overlay_2d)
+        zoom_layout.setContentsMargins(0, 15, 15, 0)
+        zoom_layout.setSpacing(6)
+        zoom_layout.setAlignment(Qt.AlignTop | Qt.AlignRight)
+
+        self.btn_zoom_in = QPushButton("+")
+        self.btn_zoom_out = QPushButton("-")
+        self.btn_zoom_reset = QPushButton("Reset")
+
+        zoom_btn_style = """
+            QPushButton {
+                background: #ffffff;
+                border: 1px solid #c0c0c0;
+                border-radius: 4px;
+                min-width: 32px;
+                max-width: 60px;
+                padding: 6px;
+                font-size: 14px;
+                font-weight: bold;
+                color: #2a2a2a;
+            }
+            QPushButton:hover { background: #f8f9fa; border: 1px solid #90AF13; }
+            QPushButton:pressed { background: #e9ecef; }
+        """
+        self.btn_zoom_in.setStyleSheet(zoom_btn_style)
+        self.btn_zoom_out.setStyleSheet(zoom_btn_style)
+        self.btn_zoom_reset.setStyleSheet(zoom_btn_style.replace("14px", "11px"))
+
+        zoom_layout.addWidget(self.btn_zoom_in)
+        zoom_layout.addWidget(self.btn_zoom_out)
+        zoom_layout.addWidget(self.btn_zoom_reset)
+
+        canvas_container_layout.addWidget(self.zoom_overlay_2d, 0, 0, Qt.AlignTop | Qt.AlignRight)
+
+        diagram_layout.addWidget(canvas_container, 1)
+
+        save_diagram_layout = QHBoxLayout()
+        save_diagram_layout.setContentsMargins(10, 0, 10, 10)
+        self.btn_save_diagram = QPushButton("Save Diagram")
+        self.btn_save_diagram.setStyleSheet("""
+            QPushButton {
+                background: #ffffff;
+                border: 1px solid #a0a0a0;
+                border-radius: 3px;
+                padding: 4px 10px;
+                font-size: 11px;
+                color: #2a2a2a;
+            }
+            QPushButton:hover { background: #f0f0f0; }
+        """)
+        save_diagram_layout.addStretch()
+        save_diagram_layout.addWidget(self.btn_save_diagram)
+
+        diagram_layout.addLayout(save_diagram_layout)
         left_layout.addWidget(diagram)
 
         input_card = QFrame()
@@ -469,7 +578,7 @@ class CustomLoadTab(QWidget):
         desc_box_layout.setContentsMargins(15, 15, 15, 15)
         desc_box_layout.setSpacing(12)
 
-        desc_title = QLabel("Custom Load Configuration")
+        desc_title = QLabel("Custom Load View & Configuration")
         desc_title.setStyleSheet(
             "font-size: 13px; font-weight: 700; color: #1a1a1a; "
             "background: transparent; border: none; padding-bottom: 5px;"
@@ -484,7 +593,13 @@ class CustomLoadTab(QWidget):
 
         desc_text = QLabel(
             "<div style='color: #2a2a2a; line-height: 1.5;'>"
-            "<p style='margin-bottom: 10px;'>This tab allows for the definition of user-specified loads.</p>"
+            "<p style='margin-bottom: 10px;'>This tab allows for the definition of user-specified loads. "
+            "The diagram updates instantly to show the correct load placement relative to the bridge geometry.</p>"
+            "<b style='color: #90AF13;'>Available View Modes:</b>"
+            "<ul style='margin: 5px 0 12px 15px;'>"
+            "<li><b>Cross-Section:</b> Shows the transverse position of loads across the bridge width and girders.</li>"
+            "<li><b>Elevation:</b> Shows the longitudinal position of loads along the span length.</li>"
+            "</ul>"
             "<b style='color: #444444;'>How to add a load:</b>"
             "<ol style='margin: 5px 0 12px 15px;'>"
             "<li>Select the <b>Load Case</b> (Dead, Live, etc.) and enter a name if Custom.</li>"
@@ -514,14 +629,30 @@ class CustomLoadTab(QWidget):
         owner.custom_load_type_combo.currentTextChanged.connect(self._on_custom_load_type_changed)
         self._on_custom_load_type_changed(owner.custom_load_type_combo.currentText())
 
+        owner.custom_load_case_combo.currentTextChanged.connect(self._schedule_update)
+        owner.custom_load_case_name_input.textChanged.connect(self._schedule_update)
+        owner.custom_load_type_combo.currentTextChanged.connect(self._schedule_update)
+        owner.custom_load_magnitude_input.textChanged.connect(self._schedule_update)
+        owner.custom_point_left_input.textChanged.connect(self._schedule_update)
+        owner.custom_point_bearing_input.textChanged.connect(self._schedule_update)
+        owner.custom_line_left_start.textChanged.connect(self._schedule_update)
+        owner.custom_line_left_end.textChanged.connect(self._schedule_update)
+        owner.custom_line_bearing_start.textChanged.connect(self._schedule_update)
+        owner.custom_line_bearing_end.textChanged.connect(self._schedule_update)
+
         save_btn.clicked.connect(self._on_save_custom_load)
         owner.custom_delete_btn.clicked.connect(self._on_delete_custom_load)
         owner.custom_edit_btn.clicked.connect(self._on_edit_custom_load)
-        owner.custom_load_case_combo.currentTextChanged.connect(
-            lambda t: self._on_load_case_changed(t)
-        )
+        owner.custom_load_case_combo.currentTextChanged.connect(self._on_load_case_changed)
+        self.view_btn_group.buttonClicked.connect(self._on_view_toggled)
+        self.btn_save_diagram.clicked.connect(self._on_save_diagram)
+
+        self.btn_zoom_in.clicked.connect(self.canvas.zoom_in)
+        self.btn_zoom_out.clicked.connect(self.canvas.zoom_out)
+        self.btn_zoom_reset.clicked.connect(self.canvas.reset_view)
 
         self._refresh_custom_load_table()
+        self._update_visualization()
 
     def _apply_validator(self, widget, validator_config):
         if not validator_config:
@@ -536,6 +667,95 @@ class CustomLoadTab(QWidget):
             )
             validator.setNotation(QDoubleValidator.StandardNotation)
             widget.setValidator(validator)
+
+    def _schedule_update(self, *args):
+        self._update_timer.start()
+
+    def _update_visualization(self, *args):
+        owner = self.owner
+        load_type = owner.custom_load_type_combo.currentText().lower()
+
+        load_case = owner.custom_load_case_combo.currentText()
+        if load_case == "Custom":
+            load_name = owner.custom_load_case_name_input.text().strip() or "Custom"
+        else:
+            load_name = load_case
+
+        load_data = {
+            "type": load_type,
+            "dist_left_start": 0.0,
+            "dist_left_end": 0.0,
+            "dist_bear_start": 0.0,
+            "dist_bear_end": 0.0,
+            "name": load_name,
+            "magnitude": owner.custom_load_magnitude_input.text().strip(),
+        }
+
+        try:
+            if load_type == "point":
+                val_l = owner.custom_point_left_input.text().strip()
+                val_b = owner.custom_point_bearing_input.text().strip()
+                if val_l:
+                    load_data["dist_left_start"] = float(val_l)
+                    load_data["dist_left_end"] = float(val_l)
+                if val_b:
+                    load_data["dist_bear_start"] = float(val_b)
+                    load_data["dist_bear_end"] = float(val_b)
+            else:
+                ls = owner.custom_line_left_start.text().strip()
+                le = owner.custom_line_left_end.text().strip()
+                bs = owner.custom_line_bearing_start.text().strip()
+                be = owner.custom_line_bearing_end.text().strip()
+
+                if ls:
+                    load_data["dist_left_start"] = float(ls)
+                if le:
+                    load_data["dist_left_end"] = float(le)
+                if not le and ls:
+                    load_data["dist_left_end"] = float(ls)
+                if not ls and le:
+                    load_data["dist_left_start"] = float(le)
+
+                if bs:
+                    load_data["dist_bear_start"] = float(bs)
+                if be:
+                    load_data["dist_bear_end"] = float(be)
+                if not be and bs:
+                    load_data["dist_bear_end"] = float(bs)
+                if not bs and be:
+                    load_data["dist_bear_start"] = float(be)
+        except ValueError:
+            pass
+
+        bridge_width = 10.0
+        span_length = 20.0
+        try:
+            working = getattr(owner, "working_input_dict", None)
+            if isinstance(working, dict):
+                bw = working.get(KEY_CARRIAGEWAY_WIDTH)
+                if bw:
+                    bridge_width = float(bw)
+                sp = working.get(KEY_SPAN)
+                if sp:
+                    span_length = float(sp)
+        except (ValueError, TypeError, KeyError):
+            pass
+
+        self.canvas.set_load_data(load_data, bridge_width, span_length)
+
+    def _on_view_toggled(self, btn):
+        btn_id = self.view_btn_group.id(btn)
+        if btn_id == 0:
+            self.canvas.set_view("cross_section")
+        elif btn_id == 1:
+            self.canvas.set_view("elevation")
+
+    def _on_save_diagram(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save Diagram", "load_diagram.png", "Images (*.png)")
+        if path:
+            pixmap = self.canvas.grab()
+            pixmap.save(path, "PNG")
+            CustomMessageBox(title="Success", text=f"Saved: {os.path.basename(path)}", buttons=["OK"], dialogType=MessageBoxType.Success).exec()
 
     def _on_custom_load_type_changed(self, text):
         if text == "Point":
