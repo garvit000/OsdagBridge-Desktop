@@ -874,10 +874,10 @@ class CustomLoadTab(QWidget):
             
             try:
                 if float(line_l_start) > float(line_l_end):
-                    CustomMessageBox(title="Invalid Input", text="Start X coordinate (X1) cannot be greater than End X coordinate (X2).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                    CustomMessageBox(title="Invalid Input", text="Start X coordinate (X\u2081) cannot be greater than End X coordinate (X\u2082).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                     return
                 if float(line_b_start) > float(line_b_end):
-                    CustomMessageBox(title="Invalid Input", text="Start Z coordinate (Z1) cannot be greater than End Z coordinate (Z2).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                    CustomMessageBox(title="Invalid Input", text="Start Z coordinate (Z\u2081) cannot be greater than End Z coordinate (Z\u2082).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                     return
             except ValueError:
                 CustomMessageBox(title="Invalid Input", text="Coordinate fields must be numeric.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
