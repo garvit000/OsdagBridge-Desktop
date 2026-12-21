@@ -298,40 +298,45 @@ class CustomLoadTab(QWidget):
         point_layout.setSpacing(10)
 
         point_left_field = schema["fields"]["point_left"]
-        point_left_row = QHBoxLayout()
-        point_left_row.setSpacing(8)
-        
-        lbl = QLabel(point_left_field["label"])
-        lbl.setStyleSheet(label_style)
-        lbl.setFixedWidth(label_width)
-        
+        point_bearing_field = schema["fields"]["point_bearing"]
+
+        point_coords_row = QHBoxLayout()
+        point_coords_row.setSpacing(4)
+
+        point_label = QLabel(point_left_field["label"])
+        point_label.setStyleSheet(label_style)
+        point_label.setFixedWidth(label_width)
+
+        point_x_container = QVBoxLayout()
+        point_x_container.setSpacing(4)
+        point_x_lbl = QLabel(point_left_field["sub_label"])
+        point_x_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        point_x_lbl.setAlignment(Qt.AlignCenter)
         owner.custom_point_left_input = QLineEdit()
-        owner.custom_point_left_input.setFixedWidth(field_width * 2 + 8)
+        owner.custom_point_left_input.setFixedWidth(field_width + 2)
         apply_field_style(owner.custom_point_left_input)
         self._apply_validator(owner.custom_point_left_input, point_left_field.get("validator"))
-        
-        point_left_row.addWidget(lbl)
-        point_left_row.addWidget(owner.custom_point_left_input)
-        point_left_row.addStretch()
-        point_layout.addLayout(point_left_row)
+        point_x_container.addWidget(point_x_lbl)
+        point_x_container.addWidget(owner.custom_point_left_input)
 
-        point_bearing_field = schema["fields"]["point_bearing"]
-        point_bearing_row = QHBoxLayout()
-        point_bearing_row.setSpacing(8)
-        
-        lbl = QLabel(point_bearing_field["label"])
-        lbl.setStyleSheet(label_style)
-        lbl.setFixedWidth(label_width)
-        
+        point_z_container = QVBoxLayout()
+        point_z_container.setSpacing(4)
+        point_z_lbl = QLabel(point_bearing_field["sub_label"])
+        point_z_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        point_z_lbl.setAlignment(Qt.AlignCenter)
         owner.custom_point_bearing_input = QLineEdit()
-        owner.custom_point_bearing_input.setFixedWidth(field_width * 2 + 8)
+        owner.custom_point_bearing_input.setFixedWidth(field_width + 2)
         apply_field_style(owner.custom_point_bearing_input)
         self._apply_validator(owner.custom_point_bearing_input, point_bearing_field.get("validator"))
-        
-        point_bearing_row.addWidget(lbl)
-        point_bearing_row.addWidget(owner.custom_point_bearing_input)
-        point_bearing_row.addStretch()
-        point_layout.addLayout(point_bearing_row)
+        point_z_container.addWidget(point_z_lbl)
+        point_z_container.addWidget(owner.custom_point_bearing_input)
+
+        point_coords_row.addWidget(point_label)
+        point_coords_row.addLayout(point_x_container)
+        point_coords_row.addLayout(point_z_container)
+        point_coords_row.addStretch()
+        point_layout.addLayout(point_coords_row)
+        point_layout.addStretch()
 
         self.custom_load_stack.addWidget(point_widget)
 
@@ -342,84 +347,84 @@ class CustomLoadTab(QWidget):
         line_layout.setSpacing(10)
 
         line_left_start_field = schema["fields"]["line_left_start"]
-        line_left_end_field = schema["fields"]["line_left_end"]
-        
-        left_edge_row = QHBoxLayout()
-        left_edge_row.setSpacing(4)
-        
-        left_label = QLabel(line_left_start_field["label"])
-        left_label.setStyleSheet(label_style)
-        left_label.setFixedWidth(label_width)
-        
-        left_start_container = QVBoxLayout()
-        left_start_container.setSpacing(4)
-        left_start_lbl = QLabel(line_left_start_field["sub_label"])
-        left_start_lbl.setStyleSheet("font-size: 9px; color: #505050;")
-        left_start_lbl.setAlignment(Qt.AlignCenter)
+        line_bearing_start_field = schema["fields"]["line_bearing_start"]
+
+        start_coord_row = QHBoxLayout()
+        start_coord_row.setSpacing(4)
+
+        start_label = QLabel(line_left_start_field["label"])
+        start_label.setStyleSheet(label_style)
+        start_label.setFixedWidth(label_width)
+
+        start_x_container = QVBoxLayout()
+        start_x_container.setSpacing(4)
+        start_x_lbl = QLabel(line_left_start_field["sub_label"])
+        start_x_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        start_x_lbl.setAlignment(Qt.AlignCenter)
         owner.custom_line_left_start = QLineEdit()
         owner.custom_line_left_start.setFixedWidth(field_width + 2)
         apply_field_style(owner.custom_line_left_start)
         self._apply_validator(owner.custom_line_left_start, line_left_start_field.get("validator"))
-        left_start_container.addWidget(left_start_lbl)
-        left_start_container.addWidget(owner.custom_line_left_start)
-        
-        left_end_container = QVBoxLayout()
-        left_end_container.setSpacing(4)
-        left_end_lbl = QLabel(line_left_end_field["sub_label"])
-        left_end_lbl.setStyleSheet("font-size: 9px; color: #505050;")
-        left_end_lbl.setAlignment(Qt.AlignCenter)
-        owner.custom_line_left_end = QLineEdit()
-        owner.custom_line_left_end.setFixedWidth(field_width + 2)
-        apply_field_style(owner.custom_line_left_end)
-        self._apply_validator(owner.custom_line_left_end, line_left_end_field.get("validator"))
-        left_end_container.addWidget(left_end_lbl)
-        left_end_container.addWidget(owner.custom_line_left_end)
-        
-        left_edge_row.addWidget(left_label)
-        left_edge_row.addLayout(left_start_container)
-        left_edge_row.addLayout(left_end_container)
-        left_edge_row.addStretch()
-        line_layout.addLayout(left_edge_row)
+        start_x_container.addWidget(start_x_lbl)
+        start_x_container.addWidget(owner.custom_line_left_start)
 
-        line_bearing_start_field = schema["fields"]["line_bearing_start"]
-        line_bearing_end_field = schema["fields"]["line_bearing_end"]
-        
-        bearing_row = QHBoxLayout()
-        bearing_row.setSpacing(4)
-        
-        bearing_label = QLabel(line_bearing_start_field["label"])
-        bearing_label.setStyleSheet(label_style)
-        bearing_label.setFixedWidth(label_width)
-        
-        bearing_start_container = QVBoxLayout()
-        bearing_start_container.setSpacing(4)
-        bearing_start_lbl = QLabel(line_bearing_start_field["sub_label"])
-        bearing_start_lbl.setStyleSheet("font-size: 9px; color: #505050;")
-        bearing_start_lbl.setAlignment(Qt.AlignCenter)
+        start_z_container = QVBoxLayout()
+        start_z_container.setSpacing(4)
+        start_z_lbl = QLabel(line_bearing_start_field["sub_label"])
+        start_z_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        start_z_lbl.setAlignment(Qt.AlignCenter)
         owner.custom_line_bearing_start = QLineEdit()
         owner.custom_line_bearing_start.setFixedWidth(field_width + 2)
         apply_field_style(owner.custom_line_bearing_start)
         self._apply_validator(owner.custom_line_bearing_start, line_bearing_start_field.get("validator"))
-        bearing_start_container.addWidget(bearing_start_lbl)
-        bearing_start_container.addWidget(owner.custom_line_bearing_start)
-        
-        bearing_end_container = QVBoxLayout()
-        bearing_end_container.setSpacing(4)
-        bearing_end_lbl = QLabel(line_bearing_end_field["sub_label"])
-        bearing_end_lbl.setStyleSheet("font-size: 9px; color: #505050;")
-        bearing_end_lbl.setAlignment(Qt.AlignCenter)
+        start_z_container.addWidget(start_z_lbl)
+        start_z_container.addWidget(owner.custom_line_bearing_start)
+
+        start_coord_row.addWidget(start_label)
+        start_coord_row.addLayout(start_x_container)
+        start_coord_row.addLayout(start_z_container)
+        start_coord_row.addStretch()
+        line_layout.addLayout(start_coord_row)
+
+        line_left_end_field = schema["fields"]["line_left_end"]
+        line_bearing_end_field = schema["fields"]["line_bearing_end"]
+
+        end_coord_row = QHBoxLayout()
+        end_coord_row.setSpacing(4)
+
+        end_label = QLabel(line_left_end_field["label"])
+        end_label.setStyleSheet(label_style)
+        end_label.setFixedWidth(label_width)
+
+        end_x_container = QVBoxLayout()
+        end_x_container.setSpacing(4)
+        end_x_lbl = QLabel(line_left_end_field["sub_label"])
+        end_x_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        end_x_lbl.setAlignment(Qt.AlignCenter)
+        owner.custom_line_left_end = QLineEdit()
+        owner.custom_line_left_end.setFixedWidth(field_width + 2)
+        apply_field_style(owner.custom_line_left_end)
+        self._apply_validator(owner.custom_line_left_end, line_left_end_field.get("validator"))
+        end_x_container.addWidget(end_x_lbl)
+        end_x_container.addWidget(owner.custom_line_left_end)
+
+        end_z_container = QVBoxLayout()
+        end_z_container.setSpacing(4)
+        end_z_lbl = QLabel(line_bearing_end_field["sub_label"])
+        end_z_lbl.setStyleSheet("font-size: 9px; color: #505050;")
+        end_z_lbl.setAlignment(Qt.AlignCenter)
         owner.custom_line_bearing_end = QLineEdit()
         owner.custom_line_bearing_end.setFixedWidth(field_width + 2)
         apply_field_style(owner.custom_line_bearing_end)
         self._apply_validator(owner.custom_line_bearing_end, line_bearing_end_field.get("validator"))
-        bearing_end_container.addWidget(bearing_end_lbl)
-        bearing_end_container.addWidget(owner.custom_line_bearing_end)
-        
-        bearing_row.addWidget(bearing_label)
-        bearing_row.addLayout(bearing_start_container)
-        bearing_row.addLayout(bearing_end_container)
-        bearing_row.addStretch()
-        line_layout.addLayout(bearing_row)
+        end_z_container.addWidget(end_z_lbl)
+        end_z_container.addWidget(owner.custom_line_bearing_end)
+
+        end_coord_row.addWidget(end_label)
+        end_coord_row.addLayout(end_x_container)
+        end_coord_row.addLayout(end_z_container)
+        end_coord_row.addStretch()
+        line_layout.addLayout(end_coord_row)
 
         self.custom_load_stack.addWidget(line_widget)
 
@@ -500,7 +505,7 @@ class CustomLoadTab(QWidget):
         table_layout.setContentsMargins(0, 0, 0, 0)
         table_layout.setSpacing(0)
         
-        self.custom_load_table = QTableWidget(0, 5)
+        self.custom_load_table = QTableWidget(0, 4)
     
         self.custom_load_table.setFrameStyle(QFrame.NoFrame)
         self.custom_load_table.setContentsMargins(0, 0, 0, 0)
@@ -511,8 +516,7 @@ class CustomLoadTab(QWidget):
             "Load Case",
             "Load Type",
             "Magnitude",
-            "Distance from Left (m)",
-            "Distance from Bearing (m)"
+            "Coordinates"
         ])
         
         self.custom_load_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -803,26 +807,25 @@ class CustomLoadTab(QWidget):
             self.custom_load_table.setItem(row_idx, 2, item)
             
             if load_type == "Point":
-                dist_left = load_data.get("point_left", "")
+                x = load_data.get("point_left", "")
+                z = load_data.get("point_bearing", "")
+                coords = f"({x}, {z})"
+            elif load_type == "Area":
+                x1 = load_data.get("line_left_start", "")
+                z1 = load_data.get("line_bearing_start", "")
+                x2 = load_data.get("line_left_end", "")
+                z2 = load_data.get("line_bearing_end", "")
+                coords = f"({x1}, {z1}), ({x2}, {z1}), ({x2}, {z2}), ({x1}, {z2})"
             else:
-                start = load_data.get("line_left_start", "")
-                end = load_data.get("line_left_end", "")
-                dist_left = f"{start} - {end}"
-            
-            item = QTableWidgetItem(dist_left)
+                x1 = load_data.get("line_left_start", "")
+                z1 = load_data.get("line_bearing_start", "")
+                x2 = load_data.get("line_left_end", "")
+                z2 = load_data.get("line_bearing_end", "")
+                coords = f"({x1}, {z1}), ({x2}, {z2})"
+
+            item = QTableWidgetItem(coords)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.custom_load_table.setItem(row_idx, 3, item)
-            
-            if load_type == "Point":
-                dist_bearing = load_data.get("point_bearing", "")
-            else:
-                start = load_data.get("line_bearing_start", "")
-                end = load_data.get("line_bearing_end", "")
-                dist_bearing = f"{start} - {end}"
-            
-            item = QTableWidgetItem(dist_bearing)
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            self.custom_load_table.setItem(row_idx, 4, item)
 
     def _on_save_custom_load(self):
         owner = self.owner
@@ -855,7 +858,7 @@ class CustomLoadTab(QWidget):
             point_l = owner.custom_point_left_input.text().strip()
             point_b = owner.custom_point_bearing_input.text().strip()
             if not point_l or not point_b:
-                CustomMessageBox(title="Invalid Input", text="Please fill in all distance fields for the Point load.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                CustomMessageBox(title="Invalid Input", text="Please fill in all coordinate fields for the Point load.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                 return
             load_data["point_left"] = point_l
             load_data["point_bearing"] = point_b
@@ -866,18 +869,18 @@ class CustomLoadTab(QWidget):
             line_b_end = owner.custom_line_bearing_end.text().strip()
             
             if not line_l_start or not line_l_end or not line_b_start or not line_b_end:
-                CustomMessageBox(title="Invalid Input", text="Please fill in all distance fields for the Line/Area load.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                CustomMessageBox(title="Invalid Input", text="Please fill in all coordinate fields for the Line/Area load.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                 return
             
             try:
                 if float(line_l_start) > float(line_l_end):
-                    CustomMessageBox(title="Invalid Input", text="Distance from Left Edge Start cannot be greater than End.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                    CustomMessageBox(title="Invalid Input", text="Start X coordinate (X1) cannot be greater than End X coordinate (X2).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                     return
                 if float(line_b_start) > float(line_b_end):
-                    CustomMessageBox(title="Invalid Input", text="Distance from Bearing Start cannot be greater than End.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                    CustomMessageBox(title="Invalid Input", text="Start Z coordinate (Z1) cannot be greater than End Z coordinate (Z2).", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                     return
             except ValueError:
-                CustomMessageBox(title="Invalid Input", text="Distance fields must be numeric.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
+                CustomMessageBox(title="Invalid Input", text="Coordinate fields must be numeric.", buttons=["OK"], dialogType=MessageBoxType.Warning).exec()
                 return
 
             load_data["line_left_start"] = line_l_start
