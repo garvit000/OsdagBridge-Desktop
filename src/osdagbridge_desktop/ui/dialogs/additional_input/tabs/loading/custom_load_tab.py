@@ -211,7 +211,7 @@ class CustomLoadTab(QWidget):
         input_layout.setContentsMargins(10, 10, 10, 10)
         input_layout.setSpacing(8)
 
-        title = QLabel("Custom Load Input Add/Edit:")
+        title = QLabel("Create Custom Load:")
         title.setStyleSheet(heading_style)
         input_layout.addWidget(title)
 
@@ -467,7 +467,7 @@ class CustomLoadTab(QWidget):
         list_layout.setContentsMargins(4, 10, 10, 10)
         list_layout.setSpacing(8)
 
-        list_title = QLabel("Custom Load Name")
+        list_title = QLabel("Saved Custom Load")
         list_title.setStyleSheet(heading_style)
         list_layout.addWidget(list_title)
 
